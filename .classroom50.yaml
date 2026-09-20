@@ -1,0 +1,8 @@
+schema: "classroom50/repo-config/v1"
+classroom: "comp-484-intro-to-ai"
+assignment: "semester-project"
+secret: "8o6iufkp"
+owner:
+  username: "Zettaflake"
+  id: 151281640
+  accepted_at: "2026-09-20T21:16:43Z"
