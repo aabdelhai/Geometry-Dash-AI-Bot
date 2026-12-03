@@ -1,1 +1,6 @@
 /venv
+
+eye_frames/
+__pycache__/
+.DS_Store
+game_frames/
