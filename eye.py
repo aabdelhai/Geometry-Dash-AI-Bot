@@ -28,7 +28,7 @@ import numpy as np
 
 # ---------- Settings (change these) ----------
 VIEW = {"left": 370, "top": 300, "width": 880, "height": 360}  # the box the AI looks at
-BAR = {"left": 432, "top": 19, "width": 556, "height": 3}      # thin box INSIDE the progress bar (game.py reads it)
+BAR = {"left": 465, "top": 85, "width": 518, "height": 3}      # thin box INSIDE the progress bar (game.py reads it)
 IMAGE_SIZE = 84          # final picture is 84 x 84 (standard DQN size)
 EDGE_SIZE = 168          # find edges on a 168 x 168 copy (2x final size) instead of the full screenshot
 EDGE_CUTOFF = 60         # edges this faint or fainter become black (removes background squares)
