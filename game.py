@@ -1,5 +1,4 @@
 import time
-from statistics import mean
 
 import cv2
 import eye

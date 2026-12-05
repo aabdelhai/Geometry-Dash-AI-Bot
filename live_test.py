@@ -1,0 +1,79 @@
+import time
+import game
+import eye
+
+def read_now():
+    eye.look()
+    return game.read_progress()
+
+def test_empty_bar_at_start():
+    print("TEST 1: start the level, then press Esc to pause it (bar at ~0%).")
+    eye.start_game()
+    readings = [read_now() for _ in range(10)]
+    print("readings:", [round(r, 3) for r in readings])
+    assert max(readings) < 0.02, f"bar should be empty, but max reading was {max(readings):.3f}"
+    print("TEST 1 PASSED")
+
+def test_bar_grows_while_alive():
+    print("TEST 2: play and stay alive for 8 seconds.")
+    eye.start_game()
+    readings = []
+    start = time.time()
+    while time.time() - start < 8:
+        readings.append(read_now())
+        time.sleep(0.25)
+    print("DONE. Compare the last reading to the game's % now.")
+    print("readings:", [round(r, 3) for r in readings])
+
+    assert readings[-1] > readings[0], "the bar never grew"
+    drops = [i for i in range(1, len(readings)) if readings[i] < readings[i - 1] - 0.01]
+    assert not drops, f"the bar went backwards at readings {drops}"
+    print(f"TEST 2 PASSED. Grew from {readings[0]:.3f} to {readings[-1]:.3f}")
+
+def test_death_detection():
+    print("TEST 3: start the level DURING the countdown, play a few seconds, then crash on purpose.")
+    game.reset_death_tracking()
+    eye.start_game()
+
+    started = False          # don't judge anything until the bar has moved at least once
+    alive_max_stall = 0      # longest normal pause while alive
+    last_move_look = 0       # which look the bar last moved on
+    detected_look = None
+    looks = 0
+    next_look = time.time()
+    deadline = time.time() + 40
+
+    while time.time() < deadline:
+        time.sleep(max(0, next_look - time.time()))     # keep a steady 30 looks per second
+        next_look += 1 / eye.LOOKS_PER_SECOND
+
+        looks += 1
+        progress = read_now()
+        if not started:
+            started = progress > 0
+            if not started:
+                continue
+
+        prev_stall = game.stall_steps
+        dead = game.check_death(progress)
+        if game.stall_steps == 0:                       # the bar moved on this look
+            alive_max_stall = max(alive_max_stall, prev_stall)
+            last_move_look = looks
+
+        if game.stall_steps >= 5 or looks % 30 == 0:
+            print(f"look {looks:4d}  progress {progress:.3f}  stalled {game.stall_steps:2d}  dead={dead}")
+        if dead:
+            detected_look = looks
+            break
+
+    assert detected_look is not None, "death was never detected (did you crash?)"
+    delay = detected_look - last_move_look
+    print(f"longest pause while alive: {alive_max_stall} looks")
+    print(f"detected {delay} looks after the bar's last move (stall_limit = {game.stall_limit})")
+    assert alive_max_stall < game.stall_limit // 2, "normal pauses are too close to the death limit"
+    assert delay == game.stall_limit, "death was detected at the wrong time"
+    print("TEST 3 PASSED")
+if __name__ == "__main__":
+    # test_empty_bar_at_start()
+    # test_bar_grows_while_alive()
+    test_death_detection()
