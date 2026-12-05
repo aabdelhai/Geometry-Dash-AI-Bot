@@ -40,5 +40,5 @@ def test_tap_vs_hold_in_game():
         game.release_all()
 
 if __name__ == "__main__":
-    # test_hold_in_text_editor()
+    test_hold_in_text_editor()
     # test_tap_vs_hold_in_game()
