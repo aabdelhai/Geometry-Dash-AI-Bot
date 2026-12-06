@@ -12,6 +12,13 @@ STALL_SECONDS = 0.5
 RESTART_WAIT = 1.5
 RESTART_TIMEOUT = 8.0
 START_PROGRESS = 0.05
+SURVIVE_REWARD = 0.02
+SECOND_BONUS = 0.005
+BONUS_CAP_SECONDS = 20
+WIN_REWARD = 50.0
+WIN_PROGRESS = 0.985
+DEATH_MARGIN = 3
+MAX_EPISODE_SECONDS = 180
 stall_limit = int(STALL_SECONDS * eye.LOOKS_PER_SECOND)
 last_progress = 0.0
 stall_steps = 0
@@ -60,6 +67,8 @@ class GeometryDashEnv(gym.Env):
         self.action_space = spaces.Discrete(2)
         self.steps = 0
         self.tick = time.time()
+        self.started = False
+        self.max_progress = 0.0
 
     def wait_for_tick(self):
         time.sleep(max(0, self.tick - time.time()))
@@ -82,4 +91,45 @@ class GeometryDashEnv(gym.Env):
         reset_death_tracking()
         self.steps = 0
         self.tick = time.time() + 1/eye.LOOKS_PER_SECOND
+        self.started = False
+        self.max_progress = 0.0
         return obs, {}
+    def step(self, action):
+        #Look
+        set_hold(action == 1)
+        self.wait_for_tick()
+        obs,_,_ = eye.look()
+        self.steps += 1
+        seconds = self.steps / eye.LOOKS_PER_SECOND
+
+        #Check if dead
+        progress = read_progress()
+        self.max_progress = max(self.max_progress, progress)
+        if not self.started and progress > 0:
+            self.started = True
+        dead = self.started and check_death(progress)
+        won = progress >= WIN_REWARD
+        #Info dictionary
+
+        info = {"seconds": seconds, "progress": progress, "max_progress": self.max_progress}
+        terminated = False
+        truncated = False
+
+        #Outcome and Reward
+        if won:
+            reward = WIN_REWARD
+            terminated = True
+            info["won"] = True
+        elif dead:
+            reward = 0.0
+            terminated = True
+            info["died"] = True
+            info["lookback"] = stall_steps + DEATH_MARGIN
+            release_all()
+        else:
+            reward = SURVIVE_REWARD + SECOND_BONUS * min(int(seconds), BONUS_CAP_SECONDS)
+            truncated = seconds > MAX_EPISODE_SECONDS
+        return obs, reward, terminated, truncated, info
+
+    def close(self):
+        release_all()

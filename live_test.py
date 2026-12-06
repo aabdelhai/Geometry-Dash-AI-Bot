@@ -97,8 +97,36 @@ def test_reset():
             print("   no crash detected in 30 s")
     game.release_all()
     print("TEST 4 PASSED")
+
+def test_step():
+    print("TEST 5: start the level during the countdown. A simple bot taps every second.")
+    eye.start_game()
+    env = game.GeometryDashEnv()
+    try:
+        for attempt in range(3):
+            obs, _ = env.reset()
+            total = 0.0
+            t0 = time.time()
+            while True:
+                action = 1 if env.steps % 30 < 5 else 0  # hold 5 ticks, release 25
+                obs, reward, terminated, truncated, info = env.step(action)
+                total += reward
+                if terminated or truncated:
+                    break
+            elapsed = time.time() - t0
+            fps = env.steps / elapsed
+            print(f"attempt {attempt + 1}: {env.steps} steps, {fps:.0f} fps, "
+                  f"reward {total:.2f}, max progress {info['max_progress']:.3f}, "
+                  f"died={info.get('died', False)}, lookback={info.get('lookback')}")
+            assert obs.shape == (4, 84, 84)
+            assert terminated, "attempt ended without a death or win (timeout?)"
+            assert fps > 25, f"loop is too slow ({fps:.0f} fps)"
+    finally:
+        env.close()
+    print("TEST 5 PASSED")
 if __name__ == "__main__":
     # test_empty_bar_at_start()
     # test_bar_grows_while_alive()
     # test_death_detection()
-    test_reset()
+    # test_reset()
+    test_step()
