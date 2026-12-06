@@ -103,7 +103,7 @@ def test_step():
     eye.start_game()
     env = game.GeometryDashEnv()
     try:
-        for attempt in range(3):
+        for attempt in range(10):
             obs, _ = env.reset()
             total = 0.0
             t0 = time.time()

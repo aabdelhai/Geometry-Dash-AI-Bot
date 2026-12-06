@@ -9,9 +9,10 @@ from gymnasium import spaces
 
 BAR_BRIGHT = 80
 STALL_SECONDS = 0.5
-RESTART_WAIT = 1.5
+RESTART_WAIT = 0.3
 RESTART_TIMEOUT = 8.0
-START_PROGRESS = 0.05
+START_PROGRESS = 0.005
+START_MOVING = 0.008
 SURVIVE_REWARD = 0.02
 SECOND_BONUS = 0.005
 BONUS_CAP_SECONDS = 20
@@ -19,6 +20,7 @@ WIN_REWARD = 50.0
 WIN_PROGRESS = 0.985
 DEATH_MARGIN = 3
 MAX_EPISODE_SECONDS = 180
+DEATH_PENALY = -5.0
 stall_limit = int(STALL_SECONDS * eye.LOOKS_PER_SECOND)
 last_progress = 0.0
 stall_steps = 0
@@ -105,7 +107,7 @@ class GeometryDashEnv(gym.Env):
         #Check if dead
         progress = read_progress()
         self.max_progress = max(self.max_progress, progress)
-        if not self.started and progress > 0:
+        if not self.started and progress > START_MOVING:
             self.started = True
         dead = self.started and check_death(progress)
         won = progress >= WIN_REWARD
