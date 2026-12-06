@@ -1,7 +1,7 @@
 import time
 import game
 import eye
-
+import numpy as np
 def read_now():
     eye.look()
     return game.read_progress()
@@ -73,7 +73,32 @@ def test_death_detection():
     assert alive_max_stall < game.stall_limit // 2, "normal pauses are too close to the death limit"
     assert delay == game.stall_limit, "death was detected at the wrong time"
     print("TEST 3 PASSED")
+
+def test_reset():
+    print("TEST 4: start the level during the countdown, then don't touch anything.")
+    eye.start_game()
+    env = game.GeometryDashEnv()
+    for attempt in range(3):
+        t0 = time.time()
+        obs, info = env.reset()
+        print(f"attempt {attempt + 1}: reset took {time.time() - t0:.1f}s, "
+              f"shape {obs.shape}, dtype {obs.dtype}, progress {game.read_progress():.3f}")
+        assert obs.shape == (4, 84, 84)
+        assert obs.dtype == np.uint8
+
+        deadline = time.time() + 30
+        while time.time() < deadline:                      # no input: the cube hits the first spike
+            time.sleep(1 / eye.LOOKS_PER_SECOND)
+            eye.look()
+            if game.check_death(game.read_progress()):
+                print("   crashed, resetting...")
+                break
+        else:
+            print("   no crash detected in 30 s")
+    game.release_all()
+    print("TEST 4 PASSED")
 if __name__ == "__main__":
     # test_empty_bar_at_start()
     # test_bar_grows_while_alive()
-    test_death_detection()
+    # test_death_detection()
+    test_reset()
