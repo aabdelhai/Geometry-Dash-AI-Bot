@@ -16,6 +16,7 @@ LEARN_START = 1000
 TRAIN_EVERY = 4
 TARGET_SYNC = 1000
 EXPLORE_HOLD_PROB = 0.3
+FORCE_CPU = True
 
 class ReplayBuffer:
     def __init__(self, capacity, shape=(4,84,84)):
@@ -81,9 +82,11 @@ class DQNAgent:
         self.steps = 0
         self.last_loss = None
         self._sticky_left = 0
-        self.sticky_action = 0
+        self._sticky_action = 0
 
     def _pick_device(self):
+        if FORCE_CPU:
+            return torch.device("cpu")
         if torch.cuda.is_available():
             return torch.device("cuda:0")
         if  torch.backends.mps.is_available():
@@ -112,3 +115,34 @@ class DQNAgent:
 
     def remember(self, state, action, reward, next_state, done):
         return self.buffer.add(state, action, reward, next_state, done)
+
+    def learn_step(self):
+        self.steps += 1
+        if len(self.buffer) < LEARN_START or self.steps % TRAIN_EVERY != 0:
+            return
+        #Get a batch
+        s, a, r, s2, d = self.buffer.sample(BATCH_SIZE)
+        s = torch.as_tensor(s, device=self.device)
+        a = torch.as_tensor(a, device=self.device)
+        r = torch.as_tensor(r, device=self.device)
+        s2 = torch.as_tensor(s2, device=self.device)
+        d = torch.as_tensor(d, device=self.device)
+
+        #The prediction
+        q = self.policy(s).gather(1, a.unsqueeze(1)).squeeze(1)
+
+        #The target
+        with torch.no_grad():
+            best = self.policy(s2).argmax(dim=1, keepdim=True)
+            q_next = self.target(s2).gather(1,best).squeeze(1)
+            target = r + GAMMA * q_next * (1.0 - d)
+
+        #Measures the error and fixes it
+        loss = F.smooth_l1_loss(q, target)
+        self.optimizer.zero_grad()
+        loss.backward()
+        torch.nn.utils.clip_grad_norm_(self.policy.parameters(), 10.0)
+        self.optimizer.step()
+        self.last_loss = float(loss.item())
+        if self.steps % TARGET_SYNC == 0:
+            self.target.load_state_dict(self.policy.state_dict())
