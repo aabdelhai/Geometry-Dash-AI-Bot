@@ -5,6 +5,18 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
+LR = 1e-4
+GAMMA = 0.99
+EPS_START = 1.0
+EPS_END = 0.05
+EPS_DECAY_STEPS = 30000
+BUFFER_SIZE = 20000
+BATCH_SIZE = 32
+LEARN_START = 1000
+TRAIN_EVERY = 4
+TARGET_SYNC = 1000
+EXPLORE_HOLD_PROB = 0.3
+
 class ReplayBuffer:
     def __init__(self, capacity, shape=(4,84,84)):
         self.capacity = capacity
@@ -56,3 +68,47 @@ class QNetwork(nn.Module):
         )
     def forward(self, x):
         return self.head(self.conv(x.float()/ 255.0))
+
+class DQNAgent:
+    def __init__(self, n_actions = 2, buffer_size = BUFFER_SIZE):
+        self.n_actions = n_actions
+        self.device = self._pick_device()
+        self.policy = QNetwork(n_actions).to(self.device)
+        self.target = QNetwork(n_actions).to(self.device)
+        self.target.load_state_dict(self.policy.state_dict())
+        self.optimizer = torch.optim.Adam(self.policy.parameters(), lr=LR)
+        self.buffer = ReplayBuffer(buffer_size)
+        self.steps = 0
+        self.last_loss = None
+        self._sticky_left = 0
+        self.sticky_action = 0
+
+    def _pick_device(self):
+        if torch.cuda.is_available():
+            return torch.device("cuda:0")
+        if  torch.backends.mps.is_available():
+            return torch.device("mps")
+        return torch.device("cpu")
+
+    def epsilon(self):
+        frac = min(1.0, self.steps/EPS_DECAY_STEPS)
+        return EPS_START + frac * (EPS_END - EPS_START)
+
+    def _random_action(self):
+        if self._sticky_left <= 0:
+            if random.random() < EXPLORE_HOLD_PROB:
+                self._sticky_action, self._sticky_left = 1, random.randint(3,9)
+            else:
+                self._sticky_action, self._sticky_left = 0, random.randint(5,25)
+        self._sticky_left -= 1
+        return self._sticky_action
+
+    def act(self, obs):
+        if random.random() < self.epsilon():
+            return self._random_action()
+        with torch.no_grad():
+            x = torch.as_tensor(obs, device=self.device).unsqueeze(0)
+            return int(self.policy.forward(x).argmax(dim=1).item())
+
+    def remember(self, state, action, reward, next_state, done):
+        return self.buffer.add(state, action, reward, next_state, done)
