@@ -146,3 +146,18 @@ class DQNAgent:
         self.last_loss = float(loss.item())
         if self.steps % TARGET_SYNC == 0:
             self.target.load_state_dict(self.policy.state_dict())
+
+    def save(self, path):
+        tmp = path + ".tmp"
+        torch.save({"policy": self.policy.state_dict(),
+                    "target": self.target.state_dict(),
+                    "optimizer": self.optimizer.state_dict(),
+                    "steps": self.steps,}, tmp)
+        os.replace(tmp, path)
+
+    def load(self, path):
+        ck = torch.load(path, map_location=self.device)
+        self.policy.load_state_dict(ck["policy"])
+        self.target.load_state_dict(ck["target"])
+        self.optimizer.load_state_dict(ck["optimizer"])
+        self.steps = ck["steps"]
