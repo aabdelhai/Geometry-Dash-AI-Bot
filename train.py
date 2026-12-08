@@ -9,7 +9,7 @@ from game import GeometryDashEnv, DEATH_PENALTY
 CHECKPOINT = "dqn_checkpoint.pt"
 BEST = "best_model.pt"
 LOG = "traning_log.csv"
-MAX_ATTEMPTS = 200
+MAX_ATTEMPTS = 5000
 SAVE_EVERY = 10
 
 def main():
