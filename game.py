@@ -20,7 +20,8 @@ WIN_REWARD = 50.0
 WIN_PROGRESS = 0.985
 DEATH_MARGIN = 3
 MAX_EPISODE_SECONDS = 180
-DEATH_PENALY = -5.0
+DEATH_PENALTY = -5.0
+MIN_WIN_SECONDS = 40
 stall_limit = int(STALL_SECONDS * eye.LOOKS_PER_SECOND)
 last_progress = 0.0
 stall_steps = 0
@@ -32,6 +33,7 @@ def read_progress():
     cols = gray.mean(axis=0)
     filled = cols > BAR_BRIGHT
     return float(filled.mean())
+
 def check_death(progress):
     global last_progress, stall_steps
 
@@ -110,7 +112,7 @@ class GeometryDashEnv(gym.Env):
         if not self.started and progress > START_MOVING:
             self.started = True
         dead = self.started and check_death(progress)
-        won = progress >= WIN_REWARD
+        won = progress >= WIN_PROGRESS and seconds > MIN_WIN_SECONDS
         #Info dictionary
 
         info = {"seconds": seconds, "progress": progress, "max_progress": self.max_progress}
